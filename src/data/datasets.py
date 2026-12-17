@@ -2,7 +2,6 @@ import bisect
 from pathlib import Path
 from typing import override, Any
 
-# pyright: reportMissingTypeStubs=false
 import numpy as np
 from numpy.typing import NDArray
 import torch
@@ -78,7 +77,7 @@ class FermiLATDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
         if not path.exists():
             raise FileExistsError(f"Chunk file not found: {path}")
 
-        with h5py.File(path, "r") as f:
+        with h5py.File(str(path), "r") as f:
             node_meta = f["meta"]
             if isinstance(node_meta, h5py.Dataset):
                 num_events: int = node_meta.shape[0]
@@ -95,7 +94,7 @@ class FermiLATDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
         """Returns an open HDF5 file handle, opening it if necessary."""
 
         if path not in self.handles:
-            self.handles[path] = h5py.File(path, "r", swmr=True)
+            self.handles[path] = h5py.File(str(path), "r", swmr=True)
         return self.handles[path]
 
     def _locate(self, idx: int) -> tuple[Path, int, int]:
@@ -187,7 +186,7 @@ class MeritDataset(FermiLATDataset):
         """Returns all merit vectors in global index order, shape (N, 17)."""
         arrays: list[NDArray[np.float32]] = []
         for path, _, _, _ in self.file_ranges:
-            with h5py.File(path, "r") as f:
+            with h5py.File(str(path), "r") as f:
                 node = f["merit_values"]
                 assert isinstance(node, h5py.Dataset)
                 arrays.append(np.asarray(node[:], dtype=np.float32))
