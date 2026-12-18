@@ -8,7 +8,7 @@ import torch
 import h5py
 from torch.utils.data import Dataset
 
-from src.data.transforms import Transform
+from src.data.transforms import Transform, META_FIELDS
 from src.logger import logger
 
 N_CLASS_EVENTS = 200000
@@ -79,16 +79,22 @@ class FermiLATDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
 
         with h5py.File(str(path), "r") as f:
             node_meta = f["meta"]
-            if isinstance(node_meta, h5py.Dataset):
-                num_events: int = node_meta.shape[0]
-                energy_values: NDArray[np.float32] = np.asarray(
-                    node_meta[:, 2], dtype=np.float32
-                )
-                self.all_energies.append(energy_values)
-                self.file_ranges.append((path, self.events_counter, num_events, label))
-                self.events_counter += num_events
-            else:
+            if not isinstance(node_meta, h5py.Dataset):
                 raise TypeError(f"Expected Dataset in {path}")
+            if node_meta.dtype.names != META_FIELDS:
+                raise TypeError(
+                    f"Unexpected `meta` layout in {path}: {node_meta.dtype.names}. "
+                    f"Expected the fields {META_FIELDS}; regenerate the file with the "
+                    "current pixel_event_display."
+                )
+            num_events: int = node_meta.shape[0]
+            records = node_meta[:]  # whole compound array
+            energy_values: NDArray[np.float32] = np.asarray(
+                records["total_energy"], dtype=np.float32
+            )
+            self.all_energies.append(energy_values)
+            self.file_ranges.append((path, self.events_counter, num_events, label))
+            self.events_counter += num_events
 
     def _get_handle(self, path: Path) -> h5py.File:
         """Returns an open HDF5 file handle, opening it if necessary."""
@@ -132,7 +138,9 @@ class FermiLATDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
         data = self._read(file, local_idx)
         meta_node = file["meta"]
         assert isinstance(meta_node, h5py.Dataset)
-        meta = torch.as_tensor(np.asarray(meta_node[local_idx], dtype=np.float64))
+        # One compound record: float64 vector
+        record = meta_node[local_idx]
+        meta = torch.as_tensor(np.array(record.tolist(), dtype=np.float64))
         if self.transform is not None:
             data = self.transform(data, meta)
         return data, torch.tensor(label, dtype=torch.long)

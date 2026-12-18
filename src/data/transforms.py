@@ -5,8 +5,10 @@ from dataclasses import dataclass
 import torch
 import numpy as np
 
+# Fields of the `meta` row
+META_FIELDS = ("run_id", "event_id", "total_energy", "mc_energy", "zdir", "mc_zdir")
 # index of the reconstructed energy [MeV] in `meta`
-ENERGY_IDX = 2
+ENERGY_IDX = META_FIELDS.index("total_energy")
 
 
 class Transform(Protocol):
