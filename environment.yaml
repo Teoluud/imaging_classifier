@@ -10,3 +10,4 @@ dependencies:
   - torchinfo
   - argcomplete
   - h5py
+  - h5py-stubs
