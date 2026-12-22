@@ -17,9 +17,7 @@ class FermiDataModule:
         self.batch_size = batch_size
         self.loaders: dict[str, Loader] = {}
 
-    def setup_merit_normalizer(
-        self, normalizer:NormalizerSettings, fit: bool
-    ) -> None:
+    def setup_merit_normalizer(self, normalizer: NormalizerSettings, fit: bool) -> None:
         """Fit on train split (or load a saved one) and attach to the dataset."""
         if not isinstance(self.dataset, MeritDataset):
             raise TypeError(f"Can't setup Merit Normalizer for {(self.dataset)!r}")
@@ -113,6 +111,7 @@ class FermiDataModule:
                 shuffle=False,
                 num_workers=8,  # Parallelize HDF5 reads
                 pin_memory=True,
+                persistent_workers=True,
             )  # Speed up CPU to GPU transfer
             self.loaders["test"] = test_loader
 
@@ -136,6 +135,7 @@ class FermiDataModule:
             shuffle=False,
             num_workers=8,
             pin_memory=True,
+            persistent_workers=True,
         )
         self.loaders["val"] = val_loader
 
