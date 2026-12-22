@@ -140,7 +140,7 @@ class FermiLATDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
         file = self._get_handle(path)
         data = self._read(file, local_idx)
         record = self.meta_cache[file_idx][local_idx]
-        meta = torch.as_tensor(np.array(record.to_list(), dtype=np.float64))
+        meta = torch.as_tensor(np.array(record.tolist(), dtype=np.float64))
         if self.transform is not None:
             data = self.transform(data, meta)
         return data, torch.tensor(label, dtype=torch.long)
