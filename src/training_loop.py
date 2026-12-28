@@ -42,7 +42,7 @@ class TrainingLoop:
 
         for x, y in data_loader:
             # Put data to target device
-            x, y = x.to(self.device), y.to(self.device)
+            x, y = x.to(self.device, non_blocking=True), y.to(self.device, non_blocking=True)
 
             # Forward pass
             y_pred = self.model(x)
@@ -74,7 +74,7 @@ class TrainingLoop:
         with torch.inference_mode():
             for X_val, y_val in data_loader:
                 # Send data to target device
-                X_val, y_val = X_val.to(self.device), y_val.to(self.device)
+                X_val, y_val = X_val.to(self.device, non_blocking=True), y_val.to(self.device, non_blocking=True)
 
                 val_pred = self.model(X_val)
 

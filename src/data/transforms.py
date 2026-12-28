@@ -12,8 +12,7 @@ ENERGY_IDX = META_FIELDS.index("total_energy")
 
 
 class Transform(Protocol):
-    """
-    Protocol class for a generic transform.
+    """Protocol class for a generic transform.
 
     Maps one event's data (and the metadata row) to the tensor fed to the model.
     """

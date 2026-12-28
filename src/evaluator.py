@@ -52,7 +52,7 @@ class Evaluator:
         with torch.inference_mode():
             for x, y in data_loader:
                 # Put data to target device
-                x, y = x.to(self.device), y.to(self.device)
+                x, y = x.to(self.device, non_blocking=True), y.to(self.device, non_blocking=True)
 
                 logits = self.model(x)
                 probs = torch.softmax(logits, dim=1)

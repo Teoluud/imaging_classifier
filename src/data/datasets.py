@@ -11,7 +11,7 @@ from torch.utils.data import Dataset
 from src.data.transforms import Transform, META_FIELDS
 from src.logger import logger
 
-N_CLASS_EVENTS = 200000
+N_CLASS_EVENTS = 500000
 CHUNK_SIZE = 50000
 
 
@@ -36,6 +36,7 @@ class FermiLATDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
         # Store open file handles
         self.handles: dict[Path, h5py.File] = {}
 
+        self.meta_cache: list[np.ndarray] = []
         self.all_energies: list[NDArray[np.float32]] = []
 
         self._read_metadata()
@@ -48,7 +49,9 @@ class FermiLATDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
 
         self.transform = transform
 
-        logger.info(f"Dataset ready: {len(self.labels)} total events loaded.")
+        logger.info(
+            f"Dataset ready: {len(self.labels)} total events loaded from {path}."
+        )
         logger.info(
             f"Protons: {self._get_label_count(0)} | Electrons: {self._get_label_count(1)}"
         )
@@ -87,8 +90,14 @@ class FermiLATDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
                     f"Expected the fields {META_FIELDS}; regenerate the file with the "
                     "current pixel_event_display."
                 )
+            if "images" not in f:
+                raise TypeError(
+                    f"{path} has no `images` dataset; regenerate it with the "
+                    "current pixel_event_display."
+                )
             num_events: int = node_meta.shape[0]
             records = node_meta[:]  # whole compound array
+            self.meta_cache.append(records)
             energy_values: NDArray[np.float32] = np.asarray(
                 records["total_energy"], dtype=np.float32
             )
@@ -103,16 +112,16 @@ class FermiLATDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
             self.handles[path] = h5py.File(str(path), "r", swmr=True)
         return self.handles[path]
 
-    def _locate(self, idx: int) -> tuple[Path, int, int]:
+    def _locate(self, idx: int) -> tuple[int, int, int]:
         """Finds the event in the data files."""
         # Binary search
         file_idx = bisect.bisect_right(self.start_indices, idx) - 1
         if file_idx < 0 or file_idx >= len(self.file_ranges):
             raise IndexError(f"Index {idx} out of bounds.")
-        path, start, n, label = self.file_ranges[file_idx]
+        _, start, n, label = self.file_ranges[file_idx]
         if not (start <= idx < start + n):
             raise IndexError(f"Index {idx} out of bounds.")
-        return path, idx - start, label
+        return file_idx, idx - start, label
 
     def _read(self, f: h5py.File, local_idx: int) -> torch.Tensor:
         """Gets the event from the file."""
@@ -133,13 +142,11 @@ class FermiLATDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
         return self.events_counter
 
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor]:
-        path, local_idx, label = self._locate(idx)
+        file_idx, local_idx, label = self._locate(idx)
+        path = self.file_ranges[file_idx][0]
         file = self._get_handle(path)
         data = self._read(file, local_idx)
-        meta_node = file["meta"]
-        assert isinstance(meta_node, h5py.Dataset)
-        # One compound record: float64 vector
-        record = meta_node[local_idx]
+        record = self.meta_cache[file_idx][local_idx]
         meta = torch.as_tensor(np.array(record.tolist(), dtype=np.float64))
         if self.transform is not None:
             data = self.transform(data, meta)
@@ -171,14 +178,9 @@ class ImagingDataset(FermiLATDataset):
 
     @override
     def _read(self, f: h5py.File, local_idx: int) -> torch.Tensor:
-        view_names = ("view_x", "view_y", "view_top")
-        views: list[np.ndarray] = []
-        for key in view_names:
-            dataset = f[key]
-            assert isinstance(dataset, h5py.Dataset)
-            views.append(np.asarray(dataset[local_idx], dtype=np.float32))
-
-        return torch.as_tensor(np.stack(views, axis=0))
+        dataset = f["images"]
+        assert isinstance(dataset, h5py.Dataset)
+        return torch.tensor(np.asarray(dataset[local_idx], dtype=np.float32))
 
 
 class MeritDataset(FermiLATDataset):

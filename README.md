@@ -39,9 +39,9 @@ outputs/                 Generated plots and weights
 <data_dir>/electrons/*.hdf5    -> label 1
 ```
 
-Each file holds the datasets `view_x`, `view_y`, `view_top` (images), `merit_values` (17 variables per event) and `meta` (a compound dataset with the fields `run_id`, `event_id`, `total_energy` [MeV], `mc_energy`, `zdir` and `mc_zdir`).
+Each file holds the datasets `images`(stacked three views per event), `merit_values` (17 variables per event) and `meta` (a compound dataset with the fields `run_id`, `event_id`, `total_energy` [MeV], `mc_energy`, `zdir` and `mc_zdir`).
 
-Only the first `N_CLASS_EVENTS / CHUNK_SIZE` files (sorted by name) are used for each class. With the defaults in `datasets.py` (200000 events per class, 50000 events per file) that is 4 files per class. Change the two constants to use more or less data.
+Only the first `N_CLASS_EVENTS / CHUNK_SIZE` files (sorted by name) are used for each class. With the defaults in `datasets.py` (500000 events per class, 50000 events per file) that is 4 files per class. Change the two constants to use more or less data.
 
 Datasets are never loaded into RAM. `FermiLATDataset` records the event range of every file, finds the file of a given index with a binary search, and reads the single event from an `h5py` handle that is opened lazily in each worker. Handles are dropped when the dataset is pickled, and `main.py` forces the `spawn` start method so HDF5 state is never shared between DataLoader workers. The DataLoaders use 8 workers (hardcoded in `data_module.py`).
 
