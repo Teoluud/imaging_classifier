@@ -54,8 +54,8 @@ class Config:
     class_names: tuple[str, ...] = tuple(Labels.__members__.keys())
 
     # Data Paths
-    data_dir: Path = Path("/data1/grosjacques/data/30_200_GeV")
-    evaluate_data_dir: Path = Path("/data1/grosjacques/data/unpacked")
+    data_dir: Path = Path("/data1/grosjacques/data/stacked/30_200_GeV")
+    evaluate_data_dir: Path = Path("/data1/grosjacques/data/stacked/200_800_GeV")
 
     # Output Path
     output_dir = Path(__file__).resolve().parents[1] / "outputs"

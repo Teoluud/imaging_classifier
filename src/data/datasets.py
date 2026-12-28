@@ -49,7 +49,9 @@ class FermiLATDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
 
         self.transform = transform
 
-        logger.info(f"Dataset ready: {len(self.labels)} total events loaded from {path}.")
+        logger.info(
+            f"Dataset ready: {len(self.labels)} total events loaded from {path}."
+        )
         logger.info(
             f"Protons: {self._get_label_count(0)} | Electrons: {self._get_label_count(1)}"
         )
@@ -86,6 +88,11 @@ class FermiLATDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
                 raise TypeError(
                     f"Unexpected `meta` layout in {path}: {node_meta.dtype.names}. "
                     f"Expected the fields {META_FIELDS}; regenerate the file with the "
+                    "current pixel_event_display."
+                )
+            if "images" not in f:
+                raise TypeError(
+                    f"{path} has no `images` dataset; regenerate it with the "
                     "current pixel_event_display."
                 )
             num_events: int = node_meta.shape[0]
@@ -171,14 +178,9 @@ class ImagingDataset(FermiLATDataset):
 
     @override
     def _read(self, f: h5py.File, local_idx: int) -> torch.Tensor:
-        view_names = ("view_x", "view_y", "view_top")
-        views: list[np.ndarray] = []
-        for key in view_names:
-            dataset = f[key]
-            assert isinstance(dataset, h5py.Dataset)
-            views.append(np.asarray(dataset[local_idx], dtype=np.float32))
-
-        return torch.as_tensor(np.stack(views, axis=0))
+        dataset = f["images"]
+        assert isinstance(dataset, h5py.Dataset)
+        return torch.tensor(np.asarray(dataset[local_idx], dtype=np.float32))
 
 
 class MeritDataset(FermiLATDataset):
